@@ -5,6 +5,7 @@ import { Patch, PatchPair, PatchStore } from "../core/patches";
 import {
   Prop,
   Types,
+  UnknownArr,
   UnknownMap,
   UnknownObj,
   UnknownSet,
@@ -78,9 +79,6 @@ export function walkParents(
       // the value is the previous date in this case
       prevChildAtLink = v;
     }
-    if (action === Actions.set || action === Actions.set_map) {
-      if (typeof prevChildAtLink !== "undefined") inverseAction = action;
-    }
     const isAddOperation =
       action === Actions.set ||
       action === Actions.set_map ||
@@ -97,8 +95,36 @@ export function walkParents(
     if (patchStore) {
       let patchValue = v;
       let patchAction = action;
+      let inverseLink = link;
+      let inverseValue = prevChildAtLink;
 
-      if (action === Actions.clear_map) {
+      if (action === Actions.set) {
+        // the key existed (even if its value is undefined): the inverse restores it
+        if (
+          typeof prevChildAtLink !== "undefined" ||
+          Object.prototype.hasOwnProperty.call(shallow, link as Prop)
+        ) {
+          inverseAction = action;
+        } else if (type === Types.Array && typeof link === "string") {
+          // writing past the end of an array: the inverse must restore the length
+          const index = +link;
+          const length = (shallow as UnknownArr).length;
+          // only for canonical array indexes (not "1.5", "01", "-1" ...)
+          const isIndex =
+            index === index >>> 0 && index !== 4294967295 && "" + index === link;
+          if (isIndex && index >= length) {
+            inverseAction = action;
+            inverseLink = "length";
+            inverseValue = length;
+          }
+        }
+      } else if (action === Actions.set_map) {
+        if (
+          typeof prevChildAtLink !== "undefined" ||
+          (shallow as UnknownMap).has(link)
+        )
+          inverseAction = action;
+      } else if (action === Actions.clear_map) {
         // clear does not exist as a patch action because it would be redudant,
         // infact we can use delete instead
         patchAction = Actions.delete_map;
@@ -113,8 +139,8 @@ export function walkParents(
       currPatches.push({
         patch: { v: patchValue, p: link, op: patchAction },
         inverse: {
-          v: prevChildAtLink,
-          p: link,
+          v: inverseValue,
+          p: inverseLink,
           op: inverseAction,
         },
       });

@@ -68,7 +68,10 @@ export class CreateProxyHandler {
       if (typeof v === Types.function) {
         if (p === Methods.set) {
           return function (k: Prop, x: unknown) {
-            if ((actualTarget as UnknownMap).get(k) !== x)
+            if (
+              (actualTarget as UnknownMap).get(k) !== x ||
+              (x === undefined && !(actualTarget as UnknownMap).has(k))
+            )
               walkParents(state, Actions.set_map, data, pStore, t, k, x);
             return r;
           };
@@ -193,7 +196,16 @@ export class CreateProxyHandler {
     const pStore = this.pStore;
     const itemData = wrap[0];
     const t = itemData.original as object;
-    if (Reflect.get(t, p, r) !== v) {
+    // compare against the current draft state (not the original); when the value
+    // is the same, still write if it adds a missing key with undefined, or if it is
+    // the length of an already modified array (needed to emit the length patches)
+    const actualTarget = itemData.shallow || t;
+    if (
+      Reflect.get(actualTarget, p, r) !== v ||
+      (v === undefined
+        ? !(p in actualTarget)
+        : p === "length" && actualTarget !== t)
+    ) {
       walkParents(state, Actions.set, data, pStore, t, p, v);
     }
     return true;
