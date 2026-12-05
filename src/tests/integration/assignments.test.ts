@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { produce as plainProduce } from "../..";
+import {
+  applyPatches,
+  convertPatchesToStandard as convert,
+  produceWithPatches,
+} from "../..";
 import { produceTest as produce } from "./utils";
 import { runMultiple } from "./utils";
 
@@ -12,9 +16,7 @@ runMultiple("assignments are compared against the current draft state", () => {
     expect(Object.keys(result)).toEqual(["a"]);
   });
   it("extends an array when assigning undefined to a new index", async () => {
-    // plainProduce: inverse patches of sparse writes past the end don't restore
-    // the length yet (unrelated pre-existing limitation, also with defined values)
-    const result = plainProduce([1] as (number | undefined)[], (draft) => {
+    const result = produce([1] as (number | undefined)[], (draft) => {
       draft[2] = undefined;
     });
     expect(result.length).toBe(3);
@@ -73,5 +75,77 @@ runMultiple("assignments are compared against the current draft state", () => {
     });
     expect(result).toEqual([1]);
     expect(result.length).toBe(1);
+  });
+});
+
+// undo with both the internal and the standard (JSON) inverse patches
+function undoBoth<T>(state: T, producer: (draft: any) => void) {
+  const [result, , inverse] = produceWithPatches(state, producer);
+  return [
+    applyPatches(result, inverse),
+    applyPatches(result, convert(inverse)),
+  ] as unknown[];
+}
+
+runMultiple("inverse patches restore the previous state exactly", () => {
+  it("restores the length after a sparse write past the end of an array", async () => {
+    for (const undone of undoBoth([1], (d) => {
+      d[2] = 5;
+    })) {
+      expect(undone).toEqual([1]);
+      expect((undone as number[]).length).toBe(1);
+    }
+  });
+  it("restores the length after several writes past the end of an array", async () => {
+    for (const undone of undoBoth([1], (d) => {
+      d[3] = 5;
+      d[5] = 6;
+      d[1] = 7;
+    })) {
+      expect(undone).toEqual([1]);
+      expect((undone as number[]).length).toBe(1);
+    }
+  });
+  it("keeps holes inside the array when undoing", async () => {
+    // eslint-disable-next-line no-sparse-arrays
+    for (const undone of undoBoth([1, , 3], (d) => {
+      d[1] = 2;
+    })) {
+      expect((undone as number[]).length).toBe(3);
+      expect(1 in (undone as number[])).toBe(false);
+    }
+  });
+  it("removes non index keys set on an array when undoing", async () => {
+    for (const undone of undoBoth([1], (d) => {
+      d["1.5"] = 2;
+      d.foo = 3;
+    })) {
+      expect(Object.keys(undone as object)).toEqual(["0"]);
+      expect((undone as number[]).length).toBe(1);
+    }
+  });
+  it("restores an existing object key whose value was undefined", async () => {
+    for (const undone of undoBoth({ a: undefined } as { a?: number }, (d) => {
+      d.a = 5;
+    })) {
+      expect("a" in (undone as object)).toBe(true);
+      expect((undone as { a?: number }).a).toBe(undefined);
+    }
+  });
+  it("restores an existing array index whose value was undefined", async () => {
+    for (const undone of undoBoth([undefined, 1] as (number | undefined)[], (d) => {
+      d[0] = 5;
+    })) {
+      expect(0 in (undone as unknown[])).toBe(true);
+      expect((undone as unknown[])[0]).toBe(undefined);
+    }
+  });
+  it("restores an existing map key whose value was undefined", async () => {
+    for (const undone of undoBoth(new Map([["k", undefined as number | undefined]]), (d) => {
+      d.set("k", 5);
+    })) {
+      expect((undone as Map<string, unknown>).has("k")).toBe(true);
+      expect((undone as Map<string, unknown>).get("k")).toBe(undefined);
+    }
   });
 });
