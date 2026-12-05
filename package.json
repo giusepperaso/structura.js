@@ -5,7 +5,7 @@
   "homepage": "https://giusepperaso.github.io/structura.js/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GiuseppeRaso/structura.js"
+    "url": "git+https://github.com/giusepperaso/structura.js.git"
   },
   "keywords": [
     "immutability",
