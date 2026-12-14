@@ -69,11 +69,15 @@ describe.concurrent("unit tests for helpers", () => {
   });
   it("snapshot on nested objects should work", () => {
     const obj = { n: { t: { a: 2 } } };
-    produce(obj, (d) => {
+    const result = produce(obj, (d) => {
       d.n.t.a = 1;
       const s = snapshot(d);
-      s;
+      expect(s).toEqual({ n: { t: { a: 1 } } });
+      expect(s).not.toBe(d);
+      expect(s).not.toBe(obj);
     });
+    expect(obj.n.t.a).toBe(2);
+    expect(result.n.t.a).toBe(1);
   });
   it("test snapshot on maps and sets", async () => {
     produce(new Map([["test", 1]]), (draft) => {

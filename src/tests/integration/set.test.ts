@@ -9,12 +9,14 @@ runMultiple("verify that Sets work correctly", () => {
         v[0]++;
       }
     });
-    produce(result, (draft) => {
+    const result2 = produce(result, (draft) => {
       for (const v of draft.values()) {
         v[0]++;
       }
     });
-    expect(1).toBe(1);
+    expect([...myObj.values()][0][0]).toBe(0);
+    expect([...result.values()][0][0]).toBe(1);
+    expect([...result2.values()][0][0]).toBe(2);
   });
   it("works with sets forEach and no nesting", async () => {
     const myObj: Set<number[]> = new Set();

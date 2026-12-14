@@ -12,12 +12,14 @@ runMultiple("verify that Maps work correctly", async () => {
         v[0]++;
       }
     });
-    produce(result, (draft) => {
+    const result2 = produce(result, (draft) => {
       for (const v of draft.values()) {
         v[0]++;
       }
     });
-    expect(1).toBe(1);
+    expect(myObj.get("test")![0]).toBe(0);
+    expect(result.get("test")![0]).toBe(1);
+    expect(result2.get("test")![0]).toBe(2);
   });
   it("works with maps with no nesting", async () => {
     const myObj = new Map();
