@@ -52,8 +52,8 @@ runMultiple(
       expect(myObj.prop).not.toBe(result.prop);
       expect(myObj.prop.sub).not.toBe(result.prop.sub);
       expect((result.prop as { sub: {}; sub2: {} }).sub2).toBe(newSub);
-      expect(result.prop2).toBe(result.prop2);
-      expect(result.prop2.sub).toBe(result.prop2.sub);
+      expect(myObj.prop2).toBe(result.prop2);
+      expect(myObj.prop2.sub).toBe(result.prop2.sub);
     });
     it("should create new shallow copies if the object is further modified", async () => {
       const myObj = {
